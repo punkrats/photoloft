@@ -440,12 +440,16 @@ export const clicks: Record<string, Handler> = {
     state.renaming = { kind: 'album', id }
     state.selection = new Set()
   },
-  'export-album': state => {
+
+  // The selection or the photo shown in the editor, else the album
+  // shown.
+  export: state => {
+    const ids = targets(state)
     const album = currentAlbum(state)
-    if (album) exportDialog(state, [album.id])
-  },
-  'export-selection': state => {
-    if (state.view.kind !== 'trash') exportDialog(state, [], targets(state))
+    if (state.view.kind === 'trash') return
+
+    if (ids.length) exportDialog(state, [], ids)
+    else if (album) exportDialog(state, [album.id])
   },
   'export-all': state => {
     const ids = state.library!.albums.map(a => a.id)

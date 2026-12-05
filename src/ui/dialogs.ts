@@ -49,7 +49,7 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+A, Esc', 'Select all, clear selection'],
   ['G', 'Add the selection or the open photo to an album'],
   ['R', 'Rename the selection or the open photo'],
-  ['E', 'Export the selection or the open photo'],
+  ['E', 'Export the selection or the open photo, else the album'],
   ['Enter / Esc', 'In a dialog: confirm / cancel'],
   ['Up / Down, Tab', 'In a dialog: next or previous field'],
   ['Space on a tick box', 'Tick or untick'],

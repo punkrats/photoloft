@@ -102,6 +102,9 @@ unless an album has a folder of its own.
   library folder, or to a folder picked with Choose…, which the next
   export of photos starts with. Size, file size limit, quality,
   location and video settings are the same for photos and albums.
+- An album's toolbar button and `E` export the same thing: the
+  selection while photos are selected (Export selection), else the
+  whole album (Export album).
 - Renames and album exports with photo names give each name once, case
   ignored: the first of equal names keeps it, and each repeat gets the
   lowest free -2, -3, skipping any name already in the list.

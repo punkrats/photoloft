@@ -144,16 +144,20 @@ function sortControl(state: AppState, album: Album | null) {
   `
 }
 
-// Export is off while an import, export or Auto runs, since no export
-// can start then.
+// Export takes the selection, or the album while nothing is selected,
+// and says which. It is off while an import, export or Auto runs, since
+// no export can start then.
 function albumActions(state: AppState) {
+  const what = state.selection.size ? 'selection' : 'album'
+
   return html`
     <button
       class="button primary"
-      data-action="export-album"
+      data-action="export"
       ?disabled=${state.progress !== null}
     >
-      <i class="icon-download"></i> Export
+      <i class="icon-download"></i> Export ${what}
+      <kbd>E</kbd>
     </button>
     <button class="icon-button" data-action="delete-album" title="Delete album">
       <i class="icon-trash"></i>
@@ -255,7 +259,7 @@ function selectionBar(state: AppState, album: Album | null) {
         </button>
         <button
           class="button"
-          data-action="export-selection"
+          data-action="export"
           ?disabled=${state.progress !== null}
         >
           <i class="icon-download"></i> Export

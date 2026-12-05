@@ -208,10 +208,15 @@ async function pickAlbum(page: Page, name: string) {
   await expect(page.locator('.dialog')).toBeHidden()
 }
 
-// Opens the Export dialog of the album shown.
+// Opens the Export dialog of the album shown, with the toolbar's button,
+// which exports the album while nothing in it is selected. Esc clears
+// the selection.
 async function openExport(page: Page) {
+  const button = page.locator('.toolbar [data-action="export"]')
   await dismissToast(page)
-  await page.locator('[data-action="export-album"]').click()
+  await page.keyboard.press('Escape')
+  await expect(button).toHaveText('Export album E')
+  await button.click()
   await expect(page.locator('.dialog')).toBeVisible()
 }
 
@@ -576,7 +581,7 @@ test('exports the selection or the open photo, no album needed', async ({
   // folder chosen for it.
   await cell(page, 'e2e-b.jpg').dblclick()
   await expect(page.locator('.editor')).toBeVisible()
-  await page.locator('.editor-bar [data-action="export-selection"]').click()
+  await page.locator('.editor-bar [data-action="export"]').click()
   await expect(title).toHaveText('Export "e2e-b.jpg"')
   await expect(page.locator('[data-field="size"]')).toHaveValue('custom')
   await dialog.getByRole('button', { name: 'Name and number' }).click()
@@ -593,7 +598,7 @@ test('exports the selection or the open photo, no album needed', async ({
   await page.reload()
   await expect(page.locator('.sidebar')).toBeVisible()
   await cell(page, 'e2e-b.jpg').click()
-  await page.locator('.selection-bar [data-action="export-selection"]').click()
+  await page.locator('.selection-bar [data-action="export"]').click()
   await expect(naming).toHaveText(['Photo names'])
   await expect(row).toContainText('Picked')
   await run('Exported 1 file to Picked.')
@@ -614,6 +619,49 @@ test('exports the selection or the open photo, no album needed', async ({
   await page.locator('[data-drop-album]', { hasText: 'Rome 2026' }).click()
   await openExport(page)
   await expect(naming).toHaveText(['Album name and number'])
+})
+
+test('exports the same from the toolbar and with E', async ({ page }) => {
+  const dialog = page.locator('.dialog')
+  const title = dialog.locator('.dialog-title')
+  const button = page.locator('.toolbar [data-action="export"]')
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  await openLibrary(page)
+  await importPhotos(page, ['e2e-a.jpg', 'e2e-b.jpg'])
+  await dismissToast(page)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('g')
+  await pickAlbum(page, 'Rome')
+  await page.locator('[data-drop-album]', { hasText: 'Rome' }).click()
+
+  // With nothing selected both export the album.
+  await expect(button).toHaveText('Export album E')
+  await page.keyboard.press('e')
+  await expect(title).toHaveText('Export "Rome"')
+  await cancel.click()
+  await button.click()
+  await expect(title).toHaveText('Export "Rome"')
+  await cancel.click()
+
+  // With a photo selected both export that photo.
+  await cell(page, 'e2e-b.jpg').click()
+  await expect(button).toHaveText('Export selection E')
+  await button.click()
+  await expect(title).toHaveText('Export "e2e-b.jpg"')
+  await cancel.click()
+  await page.keyboard.press('e')
+  await expect(title).toHaveText('Export "e2e-b.jpg"')
+  await cancel.click()
+
+  // Esc clears the selection and the album is back. Outside an album E
+  // exports nothing while nothing is selected.
+  await page.keyboard.press('Escape')
+  await expect(button).toHaveText('Export album E')
+  await page.locator('.nav-item', { hasText: 'All photos' }).click()
+  await expect(button).toHaveCount(0)
+  await page.keyboard.press('e')
+  await expect(page.locator('.toolbar-heading')).toHaveText('All photos')
+  await expect(dialog).toBeHidden()
 })
 
 test('selects with a rectangle and runs Auto on it', async ({ page }) => {
@@ -1950,7 +1998,7 @@ test('cancels a video export while ffmpeg runs', async ({ page }) => {
 
   // No second export starts beside it.
   const exportAll = page.locator('[data-action="export-all"]')
-  await expect(page.locator('[data-action="export-album"]')).toBeDisabled()
+  await expect(page.locator('.toolbar [data-action="export"]')).toBeDisabled()
   await expect(exportAll).toBeDisabled()
   await exportAll.click({ force: true })
   await expect(page.locator('.dialog')).toBeHidden()
@@ -1962,7 +2010,7 @@ test('cancels a video export while ffmpeg runs', async ({ page }) => {
   await expect(page.locator('.toast')).
     toHaveText('Export cancelled. Exported 0 files to Exports/Trip.')
   expect((await cancelled).status()).toBe(200)
-  await expect(page.locator('[data-action="export-album"]')).toBeEnabled()
+  await expect(page.locator('.toolbar [data-action="export"]')).toBeEnabled()
   await expect(page.locator('.progress')).toBeHidden()
 
   // The service has dropped the job, and nothing was written.

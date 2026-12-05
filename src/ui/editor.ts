@@ -96,7 +96,7 @@ function bar(state: AppState, lib: Library, id: string) {
         </button>
         <button
           class="icon-button"
-          data-action="export-selection"
+          data-action="export"
           title="Export (E)"
           ?disabled=${state.progress !== null}
         >
