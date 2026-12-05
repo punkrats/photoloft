@@ -60,6 +60,11 @@ unless an album has a folder of its own.
   files picked, Import folder the folder shown with all its subfolders,
   passing over what the library holds. The page reads drives through
   the Photoloft service and never writes to them.
+- Space, Enter or a double-click shows a drive's photo or video itself,
+  filling the window; Left and Right step through the folder. `X`
+  selects the file shown for import or takes it out again. Space or
+  Esc returns to the folder, where Import brings in the files
+  selected; on a video Space plays and pauses.
 - Star keepers with `S` or the star on a thumbnail; the Starred view
   lists them.
 - Add to album (selection bar, editor header, `G`) puts the selection,

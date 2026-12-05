@@ -2,7 +2,8 @@ import {
   applyBookkeeping, commit, redoChange, scheduleSave, undoChange
 } from './commit'
 import {
-  importDriveFolder, importPicked, openDrive, pickFile, selectAllFiles
+  importDriveFolder, importPicked, openDrive, pickFile, pickShown,
+  selectAllFiles, showFile, stepShown
 } from './drives'
 import {
   autoCurrent, autoSelection, autoWhiteBalanceCurrent, closeEditor,
@@ -425,6 +426,11 @@ export const clicks: Record<string, Handler> = {
     if (state.browser) state.browser.selection = new Set()
   },
   'drive-import': state => importPicked(state),
+  'drive-close': state => {
+    if (state.browser) state.browser.shown = null
+  },
+  'drive-step': (state, data) => stepShown(state, Number(data.step)),
+  'drive-pick-shown': state => pickShown(state),
   'drive-import-folder': state => importDriveFolder(state),
 
   'new-album': state => {
@@ -630,6 +636,7 @@ export const clicks: Record<string, Handler> = {
 
 export const doubleClicks: Record<string, Handler> = {
   open: (state, data) => openPhoto(state, data.id!),
+  'drive-show': (state, data) => showFile(state, data.path!),
   'rename-album': (state, data) => {
     state.renaming = { kind: 'album', id: data.id! }
   },

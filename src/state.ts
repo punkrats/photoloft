@@ -113,14 +113,17 @@ export type Listing = { folders: string[], files: DriveFile[] }
 
 // The drive browser: the folder shown, as the parts of its path, what
 // it holds once read, the files selected by path with the anchor of a
-// Shift range, and the paths of the files the library holds as of the
-// library `checked`.
+// Shift range, the path of the file shown in full, the path of the
+// photo whose file has arrived over its thumbnail, and the paths of the
+// files the library holds as of the library `checked`.
 export type DriveBrowser = {
   path: string[]
   listing: Listing | null
   error: string | null
   selection: Set<string>
   anchor: string | null
+  shown: string | null
+  loaded: string | null
   held: Set<string>
   checked: Library | null
 }

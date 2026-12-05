@@ -93,7 +93,7 @@ CACHE_FOLDER = re.compile(
     r'^(thumbs|thumbnails?|previews|cache|@eadir)$|\.lrdata$', re.I)
 SYSTEM_FOLDERS = {'system volume information', '$recycle.bin'}
 RANGE = re.compile(r'^bytes=(\d*)-(\d*)$')
-THUMB_PATH = '/api/drive/thumb'
+ADDRESS_TOKEN_PATHS = {'/api/drive/thumb', '/api/drive/file'}
 
 # Thumbnails of drive files: at most this many pixels on the long edge
 # when ffmpeg draws them, and how many are kept in memory.
@@ -887,15 +887,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    # A thumbnail goes into an image, which sends no headers of its
-    # own, so it may carry the token in its address.
+    # A thumbnail or a file goes into an image or a video, which sends
+    # no headers of its own, so it may carry the token in its address.
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
         path = url.path
         query = urllib.parse.parse_qs(url.query)
         if not path.startswith('/api/'):
             return super().do_GET()
-        sent = query.get('token', [''])[0] if path == THUMB_PATH else None
+        sent = query.get('token', [None])[0] \
+            if path in ADDRESS_TOKEN_PATHS else None
         if not self.permitted(token=path != '/api/token', sent=sent):
             return self.reply(403, {'error': 'forbidden'})
 

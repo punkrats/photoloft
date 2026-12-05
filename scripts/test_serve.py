@@ -1055,6 +1055,21 @@ class DriveApi(unittest.TestCase):
         self.assertEqual(self.code(path, {}), 403)
         self.assertEqual(self.code(f'{path}&token=wrong', {}), 403)
 
+    # A photo or video shown in the page carries the token the same way.
+    def test_serves_a_file_with_the_token_in_the_address(self):
+        path = '/api/drive/file?drive=CARD&path=DCIM/100TEST/C1.MOV'
+        whole = (FIXTURES / 'clip.mp4').read_bytes()
+        self.assertEqual(self.call(f'{path}&token={self.token}'), whole)
+        self.assertEqual(self.code(path, {}), 403)
+        self.assertEqual(self.code(f'{path}&token=wrong', {}), 403)
+        self.assertEqual(self.code(f'{path}&token=wrong', self.headers), 403)
+
+        url = f'http://127.0.0.1:{self.port}{path}&token={self.token}'
+        request = urllib.request.Request(url, headers={'Range': 'bytes=0-9'})
+        with urllib.request.urlopen(request) as response:
+            self.assertEqual(response.status, 206)
+            self.assertEqual(response.read(), whole[:10])
+
     # Other files on a drive stay unread, also behind a photo's name.
     def test_serves_only_photos_and_videos(self):
         folder = self.media / 'CARD' / 'DCIM' / '100TEST'
@@ -1100,7 +1115,8 @@ class DriveApi(unittest.TestCase):
     def test_refuses_requests_without_the_token_or_off_the_drive(self):
         file = '/api/drive/file?drive=CARD&path=DCIM/100TEST/P2.JPG'
         self.assertEqual(self.code('/api/drives', {}), 403)
-        self.assertEqual(self.code(f'{file}&token={self.token}', {}), 403)
+        listed = '/api/drive/list?drive=CARD&path=DCIM'
+        self.assertEqual(self.code(f'{listed}&token={self.token}', {}), 403)
         for path in ('../CARD/DCIM/100TEST/P2.JPG', '.Trashes/D.jpg'):
             with self.subTest(path=path):
                 url = f'/api/drive/file?drive=CARD&path={path}'

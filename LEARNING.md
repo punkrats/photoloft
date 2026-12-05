@@ -130,6 +130,19 @@
   token-checked API carries the token in its address. Chromium opens
   at most 6 connections per host, which caps the thumbnails drawn at
   once.
+- Chromium shows an `<img>` and plays a `<video>` whose response says
+  `application/octet-stream`; it reads the kind from the bytes.
+- A `load` event does not bubble; a capturing listener on the root
+  (`addEventListener('load', fn, true)`) hears every image below it.
+- `inert` on a section takes the focus off whatever in it had it and
+  keeps Tab, clicks and keys out, while `scrollIntoView` on its
+  elements still scrolls. `focus()` on a button in a section still
+  inert does nothing and raises nothing.
+- A response sent with `no-cache` and no validator is fetched again
+  for a second element with the same address, once the first has
+  loaded. Reading a photo ahead with `new Image()` still pays: the
+  second read comes from the system's page cache, which on an SD card
+  is most of the time.
 
 ## Testing
 
@@ -179,6 +192,9 @@
   that never comes, until the test times out. Click it from
   `evaluateAll` in the page, which checks and clicks in one step.
 - `toHaveCSS('--name', value)` reads custom properties too.
+- `toHaveCount(0)` passes at once for a layer a key press opens in
+  the next frame. After a key that should open nothing, first wait for
+  what it should change, then check that the layer is absent.
 - `setInputFiles` ignores the input's `accept`: MP4s went in through a
   picker that showed JPEGs only. Check the attribute to test what the
   picker shows.

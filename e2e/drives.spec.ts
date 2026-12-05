@@ -129,3 +129,119 @@ test('imports photos picked on a drive and marks them', async ({ page }) => {
     pull()
   }
 })
+
+test('shows drive files in full and picks them with keys', async ({ page }) => {
+  const name = `LOOK-${test.info().workerIndex}-${Date.now()}`
+  const files = page.locator('.drive-file')
+  const picked = page.locator('.drive-file.selected .drive-name')
+  const count = page.locator('.selection-count')
+  const viewer = page.locator('.drive-view')
+  const shown = viewer.locator('.editor-name')
+  const position = viewer.locator('.drive-position')
+  const badge = viewer.locator('.stage-badge')
+  const photo = viewer.locator('img.drive-full')
+  const video = viewer.locator('video')
+  const playing = () => video.evaluate((v: HTMLVideoElement) => !v.paused)
+  await openLibrary(page)
+
+  const pull = connect(name, {
+    'DCIM/P1.jpg': 'e2e-a.jpg',
+    'DCIM/P2.jpg': 'e2e-portrait.jpg',
+    'DCIM/P3.jpg': 'e2e-b.jpg',
+    'DCIM/V4.MOV': 'clip.mp4'
+  })
+  try {
+    await page.locator('.sidebar .nav-item', { hasText: name }).click()
+    await page.locator('.drive-folder', { hasText: 'DCIM' }).click()
+    await expect(files).toHaveCount(4)
+
+    // Space shows the first file itself, with nothing selected, and
+    // the page asks for the next photo once this one has arrived.
+    const ahead = page.waitForRequest(request => {
+      const url = new URL(request.url())
+      return url.pathname === '/api/drive/file' &&
+        url.searchParams.get('path') === 'DCIM/P2.jpg'
+    })
+    await page.keyboard.press('Space')
+    await expect(shown).toHaveText('P1.jpg')
+    await expect(position).toHaveText('1 / 4')
+    await expect(photo).toHaveAttribute('src', /\/api\/drive\/file\?/)
+    await expect(photo).toHaveJSProperty('naturalWidth', 320)
+    await expect(viewer.locator('.drive-ahead')).toHaveCount(0)
+    await expect(badge).toHaveCount(0)
+    await ahead
+
+    // X selects the file shown, Right and Left step and stop at the
+    // ends.
+    await page.keyboard.press('x')
+    await expect(badge).toHaveText('Selected for import')
+    await page.keyboard.press('ArrowLeft')
+    await expect(shown).toHaveText('P1.jpg')
+    await page.keyboard.press('ArrowRight')
+    await expect(shown).toHaveText('P2.jpg')
+    await expect(badge).toHaveCount(0)
+    await expect(photo).toHaveJSProperty('complete', true)
+    await page.keyboard.press('x')
+    await page.keyboard.press('x')
+    await expect(badge).toHaveCount(0)
+    await viewer.locator('[data-action="drive-step"][data-step="1"]').click()
+    await expect(shown).toHaveText('P3.jpg')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(shown).toHaveText('V4.MOV')
+    await expect(position).toHaveText('4 / 4')
+
+    // On a video Space plays and pauses.
+    await expect.poll(() => {
+      return video.evaluate((v: HTMLVideoElement) => v.videoWidth)
+    }).toBeGreaterThan(0)
+    await page.keyboard.press('Space')
+    await expect.poll(playing).toBe(true)
+    await page.keyboard.press('Space')
+    await expect.poll(playing).toBe(false)
+    await viewer.locator('[data-action="drive-pick-shown"]').click()
+    await expect(viewer.locator('.drive-picked')).toHaveText('2 selected')
+
+    // Esc goes back to the folder with the files picked and a second
+    // Esc clears them.
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+    await expect(picked).toHaveText(['P1.jpg', 'V4.MOV'])
+    await expect(count).toHaveText('2 selected')
+
+    // Space shows the file last shown again; on a photo it goes back.
+    await page.keyboard.press('Space')
+    await expect(shown).toHaveText('V4.MOV')
+    await page.keyboard.press('ArrowLeft')
+    await expect(shown).toHaveText('P3.jpg')
+    await page.keyboard.press('Space')
+    await expect(viewer).toHaveCount(0)
+    await expect(count).toHaveText('2 selected')
+    await page.keyboard.press('Escape')
+    await expect(count).toHaveCount(0)
+
+    // A double-click shows the file clicked, selected by its click, and
+    // Enter the one clicked last. The folder beneath takes no keys.
+    await files.filter({ hasText: 'P2.jpg' }).dblclick()
+    await expect(shown).toHaveText('P2.jpg')
+    await expect(badge).toHaveText('Selected for import')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('x')
+    await page.keyboard.press('Enter')
+    await viewer.locator('[data-action="drive-close"]').click()
+    await expect(picked).toHaveText(['P2.jpg', 'P3.jpg'])
+    await page.keyboard.press('Enter')
+    await expect(shown).toHaveText('P3.jpg')
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+
+    // Enter on a focused button that is no file presses the button.
+    // The folder takes the focus once the frame after Esc has drawn it.
+    await page.locator('[data-action="drive-clear"]').focus()
+    await page.keyboard.press('Enter')
+    await expect(count).toHaveCount(0)
+    await expect(viewer).toHaveCount(0)
+  } finally {
+    pull()
+  }
+})

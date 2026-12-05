@@ -3,7 +3,10 @@ import {
   removeSelection
 } from './actions'
 import { commit, redoChange, saveNow, undoChange } from './commit'
-import { checkHeld, selectAllFiles, watchDrives } from './drives'
+import {
+  checkHeld, fileLoaded, followShown, pickShown, selectAllFiles, showFile,
+  stepShown, watchDrives
+} from './drives'
 import {
   closeEditor, copySettings, endCropDrag, ensureRenderer, finishHorizon,
   jumpTo, loadCurrent, markTrim, moveCropDrag, openPhoto, pasteSettings,
@@ -38,6 +41,9 @@ const ARROW_CONTROLS =
   'select, input[type="range"], input[type="number"], ' +
   'input[type="datetime-local"], .leaflet-container, .leaflet-container *'
 
+// The video of a drive shown in full.
+const SHOWN_VIDEO = '.drive-view video'
+
 const root = document.getElementById('app')!
 const state = initialState(root)
 
@@ -63,6 +69,7 @@ function wire(state: AppState) {
   root.addEventListener('input', e => onInput(state, e))
   root.addEventListener('change', e => onChange(state, e))
   root.addEventListener('focusout', e => onFocusOut(state, e))
+  root.addEventListener('load', e => onLoad(state, e), true)
   root.addEventListener('pointerdown', e => onPointerDown(state, e))
   root.addEventListener('pointermove', e => onPointerMove(state, e))
   root.addEventListener('pointerup', e => onPointerUp(state, e))
@@ -90,6 +97,7 @@ function afterRender(state: AppState) {
   centreZoom(state)
   hideToastLater(state)
   checkHeld(state)
+  followShown(state)
 }
 
 // The grid and the stage hide each other. A hidden element reports a
@@ -204,6 +212,16 @@ function onFocusOut(state: AppState, e: FocusEvent) {
   if (el.dataset.rename) commitRename(state, el)
 }
 
+// A load does not bubble, so the root hears it on its way down: here
+// the drive's photo shown in full, which names its path.
+function onLoad(state: AppState, e: Event) {
+  const path = (e.target as HTMLElement).dataset.loads
+  if (path === undefined) return
+
+  fileLoaded(state, path)
+  render(state)
+}
+
 // ─── Keyboard ────────────────────────────────────────────────────────
 
 // Closing a dialog, a rename or the editor leaves its field focused
@@ -224,7 +242,7 @@ function onKey(state: AppState, e: KeyboardEvent) {
 
   if (isTyping(el, e.key) && e.key !== 'Escape') return
 
-  const handled = shortcut(state, e)
+  const handled = shortcut(state, e, el)
   if (handled) {
     e.preventDefault()
     render(state)
@@ -291,7 +309,7 @@ function moveFocus(dialog: HTMLElement, el: HTMLElement, step: number) {
   controls[Math.max(0, Math.min(controls.length - 1, at + step))]?.focus()
 }
 
-function shortcut(state: AppState, e: KeyboardEvent) {
+function shortcut(state: AppState, e: KeyboardEvent, el: HTMLElement) {
   if (!state.library) return false
 
   const ctrl = e.ctrlKey || e.metaKey
@@ -321,6 +339,7 @@ function shortcut(state: AppState, e: KeyboardEvent) {
   }
   if (ctrl) return key === 'a' && state.mode === 'grid' && selectAll(state)
 
+  if (state.view.kind === 'drive') return driveKey(state, key, el)
   return state.mode === 'grid' ? gridKey(state, key) : editorKey(state, key)
 }
 
@@ -330,6 +349,7 @@ function escape(state: AppState) {
   else if (state.mode === 'crop') state.mode = 'edit'
   else if (state.mode === 'edit') closeEditor(state)
   else if (state.view.kind !== 'drive') state.selection = new Set()
+  else if (state.browser?.shown) state.browser.shown = null
   else if (state.browser) state.browser.selection = new Set()
   return true
 }
@@ -387,6 +407,36 @@ function gridKey(state: AppState, key: string) {
     return true
   }
   return false
+}
+
+// In a drive's folder Space and Enter show a file in full, Enter only
+// while no other button has the focus. While a file shows, arrows step,
+// X selects it for import or takes it out, and Space goes back to the
+// folder from a photo and plays or pauses a video.
+function driveKey(state: AppState, key: string, el: HTMLElement) {
+  const browser = state.browser
+  if (!browser?.listing?.files.length) return false
+
+  if (!browser.shown) {
+    const button = el.closest('button:not(.drive-file)')
+    if (key !== ' ' && (key !== 'Enter' || button)) return false
+    showFile(state)
+    return true
+  }
+
+  const actions: Record<string, () => void> = {
+    ArrowLeft: () => stepShown(state, -1),
+    ArrowRight: () => stepShown(state, 1),
+    x: () => pickShown(state),
+    ' ': () => {
+      const video = state.root.querySelector<HTMLVideoElement>(SHOWN_VIDEO)
+      if (!video) browser.shown = null
+      else if (video.paused) void video.play()
+      else video.pause()
+    }
+  }
+  actions[key]?.()
+  return key in actions
 }
 
 function editorKey(state: AppState, key: string) {

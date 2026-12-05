@@ -66,7 +66,9 @@ const SHORTCUTS: [string, string][] = [
   ['Z', 'Zoom to 100 %'],
   ['Ctrl+Shift+C / V', 'Copy / paste settings'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'],
-  ['Esc', 'Back to the grid']
+  ['Esc', 'Back to the grid'],
+  ['Space on a drive', 'Show the file in full; Left / Right step'],
+  ['X on a drive\'s file', 'Select it for import, or take it out']
 ]
 
 export function dialog(state: AppState, lib: Library) {

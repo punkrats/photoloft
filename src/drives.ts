@@ -5,6 +5,7 @@ import {
   clickSelection, showToast, type AppState, type DriveBrowser,
   type DriveFile, type Drives, type Listing
 } from './state'
+import { videoExt } from './storage'
 
 type Walk = { files: DriveFile[], skipped: number }
 
@@ -65,6 +66,8 @@ export async function openDrive(
     error: null,
     selection: new Set(),
     anchor: null,
+    shown: null,
+    loaded: null,
     held: new Set(),
     checked: null
   }
@@ -119,6 +122,58 @@ export function selectAllFiles(state: AppState) {
   browser.selection = new Set(browser.listing.files.map(f => f.path))
 }
 
+// Shows a file in full: the one at `path`, else the one last clicked or
+// shown, else the first selected, else the folder's first.
+export function showFile(state: AppState, path?: string) {
+  const browser = state.browser
+  const files = browser?.listing?.files ?? []
+  const file = files.find(f => f.path === (path ?? browser?.anchor)) ??
+    files.find(f => browser?.selection.has(f.path)) ?? files[0]
+  if (!browser || !file) return
+
+  browser.shown = file.path
+  browser.anchor = file.path
+}
+
+// Shows the file `delta` places on and stops at the folder's ends.
+export function stepShown(state: AppState, delta: number) {
+  const files = state.browser?.listing?.files ?? []
+  const at = files.findIndex(f => f.path === state.browser?.shown)
+  const next = at < 0 ? null : files[at + delta]
+  if (next) showFile(state, next.path)
+}
+
+// Selects the file shown for import, or takes it out again.
+export function pickShown(state: AppState) {
+  const browser = state.browser
+  if (!browser?.shown) return
+
+  const selection = new Set(browser.selection)
+  if (!selection.delete(browser.shown)) selection.add(browser.shown)
+  browser.selection = selection
+}
+
+// The photo shown has arrived: its thumbnail goes, and the page asks
+// for the photo after it, which the card then has read by the time it
+// shows.
+export function fileLoaded(state: AppState, path: string) {
+  const { browser, drives, view } = state
+  if (!browser?.listing || !drives || view.kind !== 'drive') return
+  if (browser.shown !== path) return
+
+  browser.loaded = path
+  const files = browser.listing.files
+  const next = files[files.findIndex(f => f.path === path) + 1]
+  if (!next || videoExt(next.name)) return
+  new Image().src = mediaUrl(drives, 'file', view.id, next.path)
+}
+
+// Keeps the folder beneath scrolled to the file shown in full.
+export function followShown(state: AppState) {
+  const tile = state.root.querySelector('.drive-file.shown')
+  tile?.scrollIntoView({ block: 'nearest' })
+}
+
 export function importPicked(state: AppState) {
   const { browser, drives, view } = state
   if (!browser?.listing || !drives || view.kind !== 'drive') return
@@ -143,10 +198,13 @@ export function importDriveFolder(state: AppState) {
   })
 }
 
-// An image's address carries the token, as an image sends no headers.
-export function thumbUrl(drives: Drives, drive: string, path: string) {
+// The address of a file or its thumbnail for an image or a video, which
+// send no headers of their own, so it carries the token.
+export function mediaUrl(
+  drives: Drives, kind: 'file' | 'thumb', drive: string, path: string
+) {
   const query = new URLSearchParams({ drive, path, token: drives.token })
-  return `/api/drive/thumb?${query}`
+  return `/api/drive/${kind}?${query}`
 }
 
 // A file on a drive, read in parts or whole through the service.

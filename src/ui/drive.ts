@@ -1,24 +1,28 @@
 import { html, nothing } from 'lit-html'
 import { classMap } from 'lit-html/directives/class-map.js'
+import { keyed } from 'lit-html/directives/keyed.js'
 import { repeat } from 'lit-html/directives/repeat.js'
-import { thumbUrl } from '../drives'
+import { mediaUrl } from '../drives'
 import { formatBytes } from '../format'
 import type { AppState, DriveBrowser, DriveFile, Drives } from '../state'
+import { videoExt } from '../storage'
 import { historyButtons } from './library'
 
 // The folder shown on a drive: its subfolders, which open on a click,
 // and its photos and videos, which select like the grid's cells and
-// show whether the library holds them.
+// show whether the library holds them. While one of them shows in full
+// the folder beneath takes neither clicks nor keys.
 export function driveBrowser(state: AppState) {
   const { browser, drives, view } = state
   if (!browser || !drives || view.kind !== 'drive') return nothing
 
   return html`
-    <section class="library">
+    <section class="library" ?inert=${browser.shown !== null}>
       ${toolbar(state, view.id, browser)}
       ${selectionBar(state, browser)}
       <div class="drive-grid">${contents(drives, view.id, browser)}</div>
     </section>
+    ${viewer(drives, view.id, browser)}
   `
 }
 
@@ -125,25 +129,125 @@ function folderTile(browser: DriveBrowser, name: string) {
 function fileTile(
   drives: Drives, drive: string, browser: DriveBrowser, file: DriveFile
 ) {
-  const selected = browser.selection.has(file.path)
   const held = browser.held.has(file.path)
-  const classes = { 'drive-tile': true, 'drive-file': true, selected, held }
+  const classes = {
+    'drive-tile': true,
+    'drive-file': true,
+    selected: browser.selection.has(file.path),
+    shown: browser.shown === file.path,
+    held
+  }
 
   return html`
     <button
       class=${classMap(classes)}
       data-action="drive-pick"
+      data-dblclick="drive-show"
       data-path=${file.path}
       title=${`${file.name}, ${formatBytes(file.size)}`}
     >
       <span class="drive-thumb">
-        <img loading="lazy" alt="" src=${thumbUrl(drives, drive, file.path)}>
+        <img
+          loading="lazy"
+          alt=""
+          src=${mediaUrl(drives, 'thumb', drive, file.path)}
+        >
       </span>
       <span class="drive-name">${file.name}</span>
       ${held
         ? html`<i class="icon-circle-check drive-held" title="Imported"></i>`
         : nothing}
     </button>
+  `
+}
+
+// One file of the folder filling the window, with its place in the
+// folder and whether it is selected for import.
+function viewer(drives: Drives, drive: string, browser: DriveBrowser) {
+  const files = browser.listing?.files ?? []
+  const at = files.findIndex(f => f.path === browser.shown)
+  if (at < 0) return nothing
+
+  const file = files[at]
+  const picked = browser.selection.has(file.path)
+  const count = browser.selection.size
+
+  return html`
+    <div class="drive-view">
+      <header class="editor-bar">
+        <button
+          class="icon-button"
+          data-action="drive-close"
+          title="Back to the folder (Esc)"
+        >
+          <i class="icon-arrow-left"></i>
+        </button>
+        <h2 class="editor-name">${file.name}</h2>
+        <span class="toolbar-count drive-position">
+          ${at + 1} / ${files.length}
+        </span>
+        ${browser.held.has(file.path)
+          ? html`<span class="toolbar-count">Imported</span>`
+          : nothing}
+        <span class="toolbar-gap"></span>
+        ${count
+          ? html`
+            <span class="toolbar-count drive-picked">${count} selected</span>
+          `
+          : nothing}
+        <button
+          class=${classMap({ 'icon-button': true, on: picked })}
+          data-action="drive-pick-shown"
+          title="Select for import (X)"
+        >
+          <i class="icon-image-plus"></i>
+        </button>
+        ${stepButton(-1, at > 0, 'icon-chevron-left', 'Previous (Left)')}
+        ${stepButton(1, at < files.length - 1, 'icon-chevron-right',
+          'Next (Right)')}
+      </header>
+      <div class="drive-stage">
+        ${keyed(file.path, media(drives, drive, browser, file))}
+        ${picked
+          ? html`<span class="stage-badge">Selected for import</span>`
+          : nothing}
+      </div>
+    </div>
+  `
+}
+
+function stepButton(step: number, on: boolean, icon: string, title: string) {
+  return html`
+    <button
+      class="icon-button"
+      data-action="drive-step"
+      data-step=${step}
+      title=${title}
+      ?disabled=${!on}
+    >
+      <i class=${icon}></i>
+    </button>
+  `
+}
+
+// A video with its thumbnail as the poster, or a photo over its
+// thumbnail, which goes once the photo has arrived.
+function media(
+  drives: Drives, drive: string, browser: DriveBrowser, file: DriveFile
+) {
+  const url = mediaUrl(drives, 'file', drive, file.path)
+  const thumb = mediaUrl(drives, 'thumb', drive, file.path)
+  if (videoExt(file.name)) {
+    return html`
+      <video class="drive-full" src=${url} poster=${thumb} controls></video>
+    `
+  }
+
+  return html`
+    ${browser.loaded === file.path
+      ? nothing
+      : html`<img class="drive-ahead" src=${thumb} alt="">`}
+    <img class="drive-full" src=${url} alt="" data-loads=${file.path}>
   `
 }
 

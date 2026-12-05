@@ -123,3 +123,37 @@
   color: var(--accent);
   font-size: var(--font-lg);
 }
+
+// A file shown in full: a layer over the window, the bar of the editor
+// and the photo or video as large as the rest allows.
+
+.drive-view {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage);
+}
+
+.drive-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.drive-ahead,
+.drive-full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.drive-stage .stage-badge {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--font-md);
+  font-weight: 600;
+}
